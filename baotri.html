@@ -74,9 +74,13 @@
   table.checklist{width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px;}
   table.checklist th{
     background:#f0ede9; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--sub);
-    font-weight:700; padding:9px 10px; text-align:left; white-space:nowrap; position:sticky; top:0;
+    font-weight:700; padding:9px 10px; text-align:left; white-space:normal; overflow-wrap:anywhere; position:sticky; top:0;
   }
-  table.checklist td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top;}
+  table.checklist td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; min-width:0;}
+  table.checklist td *{max-width:100%;}
+  .photo-pair > div{min-width:0;}
+  .photo-add-btn{flex-wrap:wrap; white-space:normal;}
+  @media (min-width:701px){ .table-wrap{overflow-x:hidden;} }
   table.checklist tr.done td{background:var(--ok-soft);}
   table.checklist tr.issue td{background:var(--warn-soft);}
   table.checklist tr:last-child td{border-bottom:none;}
@@ -214,7 +218,7 @@
           <th class="col-item">Hạng mục · Nội dung bảo trì</th>
           <th class="col-std">Tiêu chuẩn đạt</th>
           <th class="col-result">Kết quả · Ghi chú</th>
-          <th class="col-photo">Ảnh trước bảo trì · Ảnh nghiệm thu</th>
+          <th class="col-photo">Ảnh trước · Ảnh nghiệm thu</th>
         </tr>
       </thead>
       <tbody id="ntTableBody"></tbody>

@@ -752,10 +752,9 @@
       });
     }
 
-    var chain = Promise.resolve();
-    files.forEach(function(f){
-      chain = chain.then(function(){
-        return processPhoto(f, 1280, 0.6, label).then(function(dataUrl){
+    function doOne(f){
+      return Promise.resolve().then(function(){
+        return processPhoto(f, 1024, 0.55, label).then(function(dataUrl){
           if (!stillSame()) throw new Error('đã đổi phiếu');
           var tmp = { photoUrl: dataUrl, pending: true };
           setPhotos(itemId, kind, photosOf(itemId, kind).concat([tmp]));
@@ -776,7 +775,13 @@
         uploading[key] = Math.max(0, (uploading[key] || 0) - 1);
         if (stillSame()) refreshPhotoCell(itemId, kind);
       });
-    });
+    }
+    // Tải song song 4 ảnh một lúc; ảnh đầu đi trước một mình để máy chủ kịp tạo thư mục tháng
+    var queue = files.slice();
+    function worker(){ var f = queue.shift(); return f ? doOne(f).then(worker) : Promise.resolve(); }
+    var chain = queue.length ? doOne(queue.shift()).then(function(){
+      return Promise.all([worker(), worker(), worker(), worker()]);
+    }) : Promise.resolve();
     chain.then(function(){
       if (!stillSame()) return;
       if (fail){

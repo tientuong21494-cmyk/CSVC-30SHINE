@@ -468,6 +468,7 @@
         setStatus('Phiếu mới cho ' + salon + ' — chưa có dữ liệu, bắt đầu kiểm tra nhé.', '');
       }
       renderTable();
+      resumePending();
     }).catch(function(err){
       state = blankState(salon, period);
       setStatus('Không tải được dữ liệu đã lưu (' + (err && err.message || 'lỗi') + ') — đang dùng phiếu tạm.', 'bad');
@@ -595,7 +596,7 @@
     Object.assign(payload, extra || {});
     if (!quiet) setStatus('Đang lưu...', '');
     return callApi('saveItem', payload).then(function(res){
-      if (res && res.ok === false){ throw new Error(res.error || 'lỗi'); }
+      if (res && res.ok === false){ var se = new Error(res.error || 'lỗi'); se.serverReject = true; throw se; }
       if (!quiet) setStatus('Đã lưu lúc ' + fmtTime(res.updatedAt), 'good');
       return res;
     }).catch(function(err){
@@ -724,6 +725,55 @@
   }
 
   // Tải TỪNG ảnh một: ảnh nào lên xong là lưu chắc ảnh đó, mạng chập chờn chỉ hỏng ảnh đang tải (tự thử lại 1 lần)
+  // ---------- Hàng chờ ảnh trên máy (IndexedDB): thoát giữa chừng, mở lại phiếu là tải tiếp ----------
+  var idbP = null;
+  function idb(){
+    if (!idbP) idbP = new Promise(function(res, rej){
+      if (!window.indexedDB) return rej(new Error('no idb'));
+      var r = indexedDB.open('baotri-anh-cho', 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('q', { keyPath: 'pid' }); };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+    return idbP;
+  }
+  function qTx(mode, fn){
+    return idb().then(function(db){ return new Promise(function(res, rej){
+      var tx = db.transaction('q', mode), st = tx.objectStore('q'), out = fn(st);
+      tx.oncomplete = function(){ res(out && out.result !== undefined ? out.result : undefined); };
+      tx.onerror = function(){ rej(tx.error); };
+    }); }).catch(function(){ return undefined; });
+  }
+  function qPut(e){ return qTx('readwrite', function(st){ st.put(e); }); }
+  function qDel(pid){ return qTx('readwrite', function(st){ st.delete(pid); }); }
+  function qAll(){
+    return qTx('readonly', function(st){ return st.getAll(); }).then(function(list){
+      list = list || [];
+      var old = Date.now() - 7 * 864e5; // bỏ ảnh chờ quá 7 ngày
+      list.filter(function(e){ return e.t < old; }).forEach(function(e){ qDel(e.pid); });
+      return list.filter(function(e){ return e.t >= old; });
+    });
+  }
+  function resumePending(){
+    var salon = state.salon, period = state.period;
+    qAll().then(function(list){
+      if (!state || state.salon !== salon || state.period !== period) return;
+      var groups = {};
+      list.forEach(function(e){
+        if (e.salon !== salon || e.period !== period) return;
+        var done = photosOf(e.itemId, e.kind).some(function(p){ return p.cid === e.pid; });
+        if (done){ qDel(e.pid); return; } // máy chủ đã nhận rồi
+        var k = e.itemId + '|' + e.kind; (groups[k] = groups[k] || []).push(e);
+      });
+      var n = 0;
+      Object.keys(groups).forEach(function(k){
+        var p = k.split('|'); n += groups[k].length;
+        uploadPhotos(p[0], p[1], groups[k]);
+      });
+      if (n) setStatus('Đang tải tiếp ' + n + ' ảnh còn dở từ lần trước...', '');
+    });
+  }
+
   function uploadPhotos(itemId, kind, fileList){
     var files = Array.prototype.slice.call(fileList);
     var key = itemId + '|' + kind;
@@ -742,30 +792,39 @@
     var salon = state.salon, period = state.period;
     uploading[key] = (uploading[key] || 0) + files.length;
     refreshPhotoCell(itemId, kind);
-    var ok = 0, fail = 0;
+    var ok = 0, fail = 0, keep = 0;
 
     function stillSame(){ return state && state.salon === salon && state.period === period; }
-    function sendOnce(dataUrl){
-      return saveOne(itemId, { kind: kind, photoBase64: dataUrl }, true).then(function(res){
+    function sendOnce(dataUrl, pid){
+      return saveOne(itemId, { kind: kind, photoBase64: dataUrl, cid: pid }, true).then(function(res){
         if (!res || !res.photo || !res.photo.photoId) throw new Error('máy chủ chưa cập nhật bản mới');
         return res;
       });
     }
 
     function doOne(f){
+      var entry = f && f.pid ? f : null; // ảnh chờ từ lần trước (đã xử lý sẵn)
       return Promise.resolve().then(function(){
-        return processPhoto(f, 1024, 0.55, label).then(function(dataUrl){
+        return (entry ? Promise.resolve(entry.dataUrl) : processPhoto(f, 1024, 0.55, label)).then(function(dataUrl){
           if (!stillSame()) throw new Error('đã đổi phiếu');
+          if (!entry){
+            entry = { pid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), salon: salon, period: period,
+                      itemId: itemId, kind: kind, dataUrl: dataUrl, nguoi: elNguoi.value.trim(), t: Date.now() };
+            qPut(entry);
+          }
           var tmp = { photoUrl: dataUrl, pending: true };
           setPhotos(itemId, kind, photosOf(itemId, kind).concat([tmp]));
           refreshPhotoCell(itemId, kind);
           setStatus('Đang tải ảnh... (còn ' + totalUploading() + ' ảnh)', '');
-          return sendOnce(dataUrl).catch(function(){ return sendOnce(dataUrl); }).then(function(res){
+          return sendOnce(dataUrl, entry.pid).catch(function(){ return sendOnce(dataUrl, entry.pid); }).then(function(res){
+            qDel(entry.pid);
             if (!stillSame()) return;
             var p = Object.assign({}, res.photo, { localUrl: dataUrl });
             setPhotos(itemId, kind, photosOf(itemId, kind).map(function(x){ return x === tmp ? p : x; }));
             ok++;
           }, function(err){
+            // Mất mạng → giữ ảnh trên máy để lần sau tải tiếp; máy chủ từ chối → bỏ
+            if (err && err.serverReject) qDel(entry.pid); else keep++;
             if (!stillSame()) return;
             setPhotos(itemId, kind, photosOf(itemId, kind).filter(function(x){ return x !== tmp; }));
             fail++;
@@ -786,7 +845,8 @@
       if (!stillSame()) return;
       if (fail){
         setStatus('Tải xong ' + ok + ' ảnh, ' + fail + ' ảnh lỗi — chọn lại ảnh lỗi để tải.', 'bad');
-        alert('⚠️ ' + fail + ' ảnh tải lỗi (mạng yếu). ' + ok + ' ảnh đã lưu.\nBấm "+ ' + PHOTO_KIND[kind].label + '" để tải lại ảnh bị lỗi.');
+        alert('⚠️ ' + fail + ' ảnh tải lỗi (mạng yếu). ' + ok + ' ảnh đã lưu.' +
+          (keep ? '\n' + keep + ' ảnh vẫn giữ trên máy — mở lại phiếu này khi có mạng sẽ tự tải tiếp.' : '\nBấm "+ ' + PHOTO_KIND[kind].label + '" để tải lại ảnh bị lỗi.'));
       } else if (!totalUploading()){
         setStatus('Đã lưu ' + ok + ' ảnh lúc ' + fmtTime(new Date().toISOString()), 'good');
       }
@@ -794,7 +854,7 @@
   }
 
   window.addEventListener('beforeunload', function(e){
-    if (totalUploading()){ e.preventDefault(); e.returnValue = 'Ảnh đang tải lên, thoát bây giờ sẽ mất ảnh.'; return e.returnValue; }
+    if (totalUploading()){ e.preventDefault(); e.returnValue = 'Ảnh đang tải lên. Nếu thoát, mở lại đúng phiếu này để tải tiếp.'; return e.returnValue; }
   });
 
   elLoadBtn.addEventListener('click', function(){
@@ -811,6 +871,8 @@
     callApi('deleteRecord', { salon: state.salon, period: state.period }).then(function(res){
       if (res && res.ok === false){ throw new Error(res.error || 'lỗi'); }
       setStatus('Đã xoá phiếu (dữ liệu chuyển sang sheet PhieuDaXoa, ảnh vẫn giữ trên Drive).', 'good');
+      var ds = state.salon, dp = state.period;
+      qAll().then(function(list){ list.forEach(function(e){ if (e.salon === ds && e.period === dp) qDel(e.pid); }); });
       elTableWrap.style.display = 'none'; elProgress.style.display = 'none'; elSubmitWrap.style.display = 'none';
       elDeleteWrap.style.display = 'none'; elGdkvReadout.style.display = 'none'; elPlanReadout.style.display = 'none';
       state = null;
@@ -863,6 +925,18 @@
         elSubmitStatus.className = 'status bad';
         alert('⚠️ GỬI PHIẾU THẤT BẠI (' + (err && err.message || 'lỗi') + ')\nDữ liệu CHƯA lên Google Sheet — vui lòng bấm "Gửi phiếu nghiệm thu" lại.');
       });
+  });
+
+  // Mở trang mà còn ảnh tải dở từ lần trước → tự mở lại đúng phiếu đó để tải tiếp
+  qAll().then(function(list){
+    if (!list.length || state) return;
+    var e = list.sort(function(a, b){ return b.t - a.t; })[0];
+    var m = String(e.period).split('-');
+    elSalon.value = e.salon;
+    if (elSalon.value !== e.salon) return;
+    elYear.value = m[0]; elMonth.value = String(parseInt(m[1], 10));
+    if (!elNguoi.value && e.nguoi) elNguoi.value = e.nguoi;
+    loadRecord();
   });
 })();
 </script>

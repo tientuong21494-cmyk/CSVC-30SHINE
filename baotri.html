@@ -28,7 +28,7 @@
   .brand{font-weight:800; font-size:15px; letter-spacing:.02em;}
   .brand span{color:var(--accent);}
   .hub-sub{color:var(--sub); font-size:12.5px; margin-top:2px;}
-  main{max-width:1080px; margin:0 auto; padding:20px clamp(14px,4vw,40px) 80px;}
+  main{max-width:1240px; margin:0 auto; padding:20px clamp(14px,4vw,40px) 80px;}
 
   .sheet-lede{color:var(--sub); font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; margin:0 0 16px; box-shadow:var(--shadow);}
   .sheet-lede b{color:var(--ink);}
@@ -71,7 +71,7 @@
   .progress-text .issue{color:var(--warn);}
 
   .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); background:var(--card);}
-  table.checklist{width:100%; border-collapse:collapse; min-width:1160px; font-size:13px;}
+  table.checklist{width:100%; border-collapse:collapse; table-layout:fixed; font-size:13px;}
   table.checklist th{
     background:#f0ede9; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--sub);
     font-weight:700; padding:9px 10px; text-align:left; white-space:nowrap; position:sticky; top:0;
@@ -80,13 +80,16 @@
   table.checklist tr.done td{background:var(--ok-soft);}
   table.checklist tr.issue td{background:var(--warn-soft);}
   table.checklist tr:last-child td{border-bottom:none;}
-  .col-zone{width:110px; font-weight:700; color:var(--sub); font-size:11.5px;}
-  .col-stt{width:34px; text-align:center; color:var(--sub);}
-  .col-item{width:220px; font-weight:700;}
-  .col-std{width:230px; color:var(--ink); font-size:12px; font-weight:600;}
-  .col-result{width:150px;}
-  .col-photo{width:200px;}
-  .col-note{width:170px;}
+  .col-stt{width:38px; text-align:center; color:var(--sub);}
+  .col-item{width:23%; font-weight:700;}
+  .col-std{width:23%; color:var(--ink); font-size:12px; font-weight:600;}
+  .col-result{width:20%;}
+  .col-photo{width:auto;}
+  .zone-tag{display:block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--accent); margin-bottom:3px;}
+  .col-result .note-input{margin-top:6px;}
+  .photo-pair{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .photo-block-title{display:block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--sub); margin-bottom:5px;}
+  @media (max-width:1000px){ .photo-pair{grid-template-columns:1fr;} }
   .result-select{
     width:100%; font-family:inherit; font-size:12px; font-weight:700; color:var(--ink);
     background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:6px 6px; cursor:pointer;
@@ -142,10 +145,6 @@
     table.checklist td{display:block; width:100% !important; padding:6px 0; border-bottom:none;}
     table.checklist td.col-stt{color:var(--sub); font-size:11px; font-weight:700; padding-top:0;}
     table.checklist td.col-stt::before{content:"STT "; }
-    table.checklist td.col-zone{
-      font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--accent);
-      font-weight:800;
-    }
     table.checklist td.col-item{font-size:15px; font-weight:800;}
     table.checklist td.col-std{padding-top:4px;}
     table.checklist td.col-std::before{content:"Tiêu chuẩn đạt: "; font-weight:800; color:var(--ink);}
@@ -155,9 +154,8 @@
     }
     table.checklist td.col-result::before{content:"Kết quả"; display:block; font-weight:700; font-size:13px; color:var(--ink); margin-bottom:4px;}
     .result-select{font-size:14px; padding:9px 8px;}
-    table.checklist td.col-photo::before{display:block; font-weight:700; font-size:13px; color:var(--ink); margin-bottom:4px;}
-    table.checklist td.col-photo-truoc::before{content:"Ảnh trước bảo trì";}
-    table.checklist td.col-photo-sau::before{content:"Ảnh nghiệm thu";}
+    .photo-pair{grid-template-columns:1fr; gap:12px;}
+    .photo-block-title{font-size:13px; color:var(--ink); text-transform:none; letter-spacing:0;}
   }
 </style>
 </head>
@@ -213,13 +211,10 @@
       <thead>
         <tr>
           <th class="col-stt">STT</th>
-          <th class="col-zone">Hạng mục</th>
-          <th class="col-item">Nội dung bảo trì</th>
+          <th class="col-item">Hạng mục · Nội dung bảo trì</th>
           <th class="col-std">Tiêu chuẩn đạt</th>
-          <th class="col-result">Kết quả</th>
-          <th class="col-photo">Ảnh trước bảo trì</th>
-          <th class="col-photo">Ảnh nghiệm thu</th>
-          <th class="col-note">Ghi chú</th>
+          <th class="col-result">Kết quả · Ghi chú</th>
+          <th class="col-photo">Ảnh trước bảo trì · Ảnh nghiệm thu</th>
         </tr>
       </thead>
       <tbody id="ntTableBody"></tbody>
@@ -539,7 +534,7 @@
     return html;
   }
   function refreshPhotoCell(itemId, kind){
-    var td = elTableBody.querySelector('td[data-photocell="' + itemId + '|' + kind + '"]');
+    var td = elTableBody.querySelector('[data-photocell="' + itemId + '|' + kind + '"]');
     if (td) td.innerHTML = photoCellHtml(itemId, kind);
   }
 
@@ -556,13 +551,14 @@
     return (
       '<tr class="' + rowClass(kq) + '" data-item="' + it.id + '">' +
         '<td class="col-stt">' + stt + '</td>' +
-        '<td class="col-zone">' + esc(it.nhom) + '</td>' +
-        '<td class="col-item">' + esc(it.hangmuc) + '<span class="item-detail">' + esc(it.chiTiet) + '</span></td>' +
+        '<td class="col-item"><span class="zone-tag">' + esc(it.nhom) + '</span>' + esc(it.hangmuc) + '<span class="item-detail">' + esc(it.chiTiet) + '</span></td>' +
         '<td class="col-std">' + esc(it.tieuChuan) + '</td>' +
-        '<td class="col-result"><select class="result-select ' + kq + '" data-result="' + it.id + '" aria-label="Kết quả ' + esc(it.hangmuc) + '">' + opts + '</select></td>' +
-        '<td class="col-photo col-photo-truoc" data-photocell="' + it.id + '|truoc">' + photoCellHtml(it.id, 'truoc') + '</td>' +
-        '<td class="col-photo col-photo-sau" data-photocell="' + it.id + '|sau">' + photoCellHtml(it.id, 'sau') + '</td>' +
-        '<td class="col-note"><textarea class="note-input" data-note="' + it.id + '" placeholder="' + (kq === 'can-xu-ly' ? 'Bắt buộc: lỗi gì, vị trí nào' : 'Ghi chú') + '">' + esc(rec.ghiChu || '') + '</textarea></td>' +
+        '<td class="col-result"><select class="result-select ' + kq + '" data-result="' + it.id + '" aria-label="Kết quả ' + esc(it.hangmuc) + '">' + opts + '</select>' +
+          '<textarea class="note-input" data-note="' + it.id + '" placeholder="' + (kq === 'can-xu-ly' ? 'Bắt buộc: lỗi gì, vị trí nào' : 'Ghi chú') + '">' + esc(rec.ghiChu || '') + '</textarea></td>' +
+        '<td class="col-photo"><div class="photo-pair">' +
+          '<div><span class="photo-block-title">Ảnh trước bảo trì</span><div data-photocell="' + it.id + '|truoc">' + photoCellHtml(it.id, 'truoc') + '</div></div>' +
+          '<div><span class="photo-block-title">Ảnh nghiệm thu</span><div data-photocell="' + it.id + '|sau">' + photoCellHtml(it.id, 'sau') + '</div></div>' +
+        '</div></td>' +
       '</tr>'
     );
   }

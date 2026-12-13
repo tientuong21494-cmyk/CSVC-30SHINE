@@ -596,7 +596,7 @@
     Object.assign(payload, extra || {});
     if (!quiet) setStatus('Đang lưu...', '');
     return callApi('saveItem', payload).then(function(res){
-      if (res && res.ok === false){ var se = new Error(res.error || 'lỗi'); se.serverReject = true; throw se; }
+      if (res && res.ok === false){ var se = new Error(res.error || 'lỗi'); se.serverReject = /Đã đủ|Thiếu/.test(se.message); throw se; }
       if (!quiet) setStatus('Đã lưu lúc ' + fmtTime(res.updatedAt), 'good');
       return res;
     }).catch(function(err){

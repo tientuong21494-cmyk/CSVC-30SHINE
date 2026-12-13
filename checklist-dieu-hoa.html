@@ -72,6 +72,7 @@ dialog{border:0;border-radius:12px;padding:0;max-width:94vw;background:#000}dial
   </section>
   <section class="card" id="huong">
     <ul class="hd">
+      <li>Loại máy nào salon không có thì điền 0, không cần chụp ảnh.</li>
       <li>Bấm ô chụp là mở camera. Ngày giờ, tên salon và tên máy tự in lên ảnh.</li>
       <li>Ảnh tự lưu ngay sau khi chụp. Thoát ra, mở lại đúng salon là làm tiếp.</li>
       <li>Thợ vừa đến, chụp ảnh tổng quát mặt lạnh và cục nóng trước khi vệ sinh.</li>
@@ -86,11 +87,11 @@ dialog{border:0;border-radius:12px;padding:0;max-width:94vw;background:#000}dial
 var API='https://script.google.com/macros/s/AKfycbxwNB2IXfKkzxEp3c5oLC57YdM7Ggo6mb6vbggafTsYjjrnNOPeXwIxie4XC0mIbYw5bA/exec', SALON={"Nguyễn Như Quỳnh":["168 NVC","346 KT","362 NGT BN","363 LNQ TN","39 HBT","4 LQD BN"],"Nguyễn Thanh Sang":["145 THT","190 HB","312 LVS","575 AC","708 LTT","730 TL10","8 CVL","927 HG","99 TSN"],"Nguyễn Việt Cường":["103 TN","1146 KVC","1371 PVT","255 NAN","29 HB","36 N1 BD","401/1 NDT","80 PL BD"],"Phan Thị Hồng Gấm":["10 TP","11 PKT","148 TD","173 TN","186 QT","202 DC","264 LLQ","50BT4 NPC LD","55A NVL"],"Trịnh Văn Quang":["1180 QT","12 LDT","32 NAT","483 TN","76 PVH"],"Tống Xuân Quyền":["113 THD AG","186 DTH","236 DBT","237 NTT","25 TD","420 HTP","7 DTP LA"],"Đoàn Trung Đức":["109 TQH","116 TK","290 QT TH","304 NT TH","382 NT","58 NVC NA","595 BT TH","62 LH","65 CD","68 LN NA","80 TP TH","90 NH"]};
 var LOAI={A:'Máy âm trần',T:'Máy treo tường'};
 var NHOM=[
- {p:'L',t:'Ảnh tổng quát mặt lạnh',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau'],min:2,max:4,s:'Mặt lạnh - Tổng quát trước vệ sinh'},
+ {p:'L',t:'Ảnh tổng quát mặt lạnh',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau','Ít nhất 2 ảnh, nhiều nhất 5 ảnh'],min:2,max:5,s:'Mặt lạnh - Tổng quát trước vệ sinh'},
  {p:'L',t:'Vệ sinh mặt lạnh',v:['Treo bạt trùm kín quanh đáy dàn lạnh để hứng nước thải','Vệ sinh xịt rửa mặt nạ và lưới lọc','Vệ sinh xịt rửa lá đảo','Vệ sinh xịt rửa giàn lạnh'],min:2,max:3,s:'Mặt lạnh - Vệ sinh'},
  {p:'L',t:'Ống thoát nước',v:['Thông ống thoát nước thải'],min:1,max:2,s:'Mặt lạnh - Ống thoát nước'},
  {p:'L',t:'Kiểm tra mặt lạnh',v:['Kiểm tra motor đảo','Kiểm tra mặt điều khiển','Kiểm tra CB','Lau khô nước dư thừa'],min:3,max:4,s:'Mặt lạnh - Kiểm tra'},
- {p:'N',t:'Ảnh tổng quát cục nóng',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau'],min:2,max:4,s:'Cục nóng - Tổng quát trước vệ sinh'},
+ {p:'N',t:'Ảnh tổng quát cục nóng',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau','Ít nhất 2 ảnh, nhiều nhất 5 ảnh'],min:2,max:5,s:'Cục nóng - Tổng quát trước vệ sinh'},
  {p:'N',t:'Vệ sinh cục nóng',v:['Vệ sinh xịt rửa giàn nóng','Tháo vệ sinh xịt rửa mặt bảo vệ giàn nóng','Tháo vệ sinh xịt rửa cánh quạt'],min:3,max:4,s:'Cục nóng - Vệ sinh'},
  {p:'N',t:'Đo gas, kiểm tra điện',v:['Kiểm tra đo gas điều hòa','Kiểm tra board mạch, sensor'],min:1,max:2,s:'Cục nóng - Gas, board mạch'}];
 var dau=0,CAN=0;NHOM.forEach(function(g){g.o=dau;dau+=g.max;CAN+=g.min});
@@ -100,14 +101,14 @@ $('to').onclick=function(){this.close()};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function tt(s,c,i){var e=$(i||'tt');e.textContent=s;e.className='tt '+(c||'')}
 function goi(b,lan){
-  lan=lan||0;
+  lan=lan||0;b.v=3;
   return fetch(API,{method:'POST',body:JSON.stringify(b)}).then(function(r){return r.json()}).catch(function(){return{ok:false,mang:1,error:'Mất kết nối, kiểm tra mạng giúp em.'}})
   .then(function(r){if(r.ok)return r;var m=r.mang||/Lark báo lỗi/.test(r.error);
     if(lan<2&&b.action!=='dhTao'&&m)return new Promise(function(z){setTimeout(z,1500*(lan+1))}).then(function(){return goi(b,lan+1)});
     var e=new Error(r.error);e.mang=m;throw e});
 }
 // ---- Ảnh chờ tải, giữ trên máy để thoát ra vẫn còn ----
-var db=new Promise(function(ok){try{var r=indexedDB.open('dieu-hoa',1);r.onupgradeneeded=function(){r.result.createObjectStore('anh')};r.onsuccess=function(){ok(r.result)};r.onerror=function(){ok(null)}}catch(e){ok(null)}});
+var db=new Promise(function(ok){try{var r=indexedDB.open('dieu-hoa-3',1);r.onupgradeneeded=function(){r.result.createObjectStore('anh')};r.onsuccess=function(){ok(r.result)};r.onerror=function(){ok(null)}}catch(e){ok(null)}});
 function kho(kieu,f){return db.then(function(d){if(!d)return null;return new Promise(function(ok){try{var t=d.transaction('anh',kieu),r=f(t.objectStore('anh'));t.oncomplete=function(){ok(r&&r.result)};t.onerror=t.onabort=function(){ok(null)}}catch(e){ok(null)}})})}
 function giu(k,v){return kho('readwrite',function(s){return s.put(v,k)})}
 function bo(k){return kho('readwrite',function(s){return s.delete(k)})}
@@ -141,7 +142,7 @@ function nhan(s,r){
 }
 function mo(b){
   var s=sel.value,m=luot,a=+($('am').value||0),t=+($('treo').value||0);
-  if(!(a+t)){tt('Điền số máy của salon, ít nhất 1 máy.','xau','tt1');return}
+  if(!(a+t)){tt('Điền số máy của salon, ít nhất 1 máy. Loại nào không có thì để 0.','xau','tt1');return}
   if(a>40||t>40){tt('Mỗi loại tối đa 40 máy, kiểm tra lại số giúp em.','xau','tt1');return}
   $('tao').disabled=$('moi').disabled=sel.disabled=true;tt('Đang mở checklist…','','tt1');
   goi({action:'dhTao',salon:s,am:a,treo:t,moi:b}).then(function(r){if(m===luot)return nhan(s,r)}).catch(function(e){tt(e.mang?'Mạng chập chờn, chọn lại salon để xem checklist đã mở chưa.':e.message,'xau','tt1')})

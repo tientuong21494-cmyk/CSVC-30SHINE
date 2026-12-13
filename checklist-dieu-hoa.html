@@ -74,7 +74,7 @@ dialog{border:0;border-radius:12px;padding:0;max-width:94vw;background:#000}dial
     <ul class="hd">
       <li>Bấm ô chụp là mở camera. Ngày giờ, tên salon và tên máy tự in lên ảnh.</li>
       <li>Ảnh tự lưu ngay sau khi chụp. Thoát ra, mở lại đúng salon là làm tiếp.</li>
-      <li>Chụp ảnh tổng quát “Trước” khi chưa tháo máy.</li>
+      <li>Thợ vừa đến, chụp ảnh tổng quát mặt lạnh và cục nóng trước khi vệ sinh.</li>
     </ul>
   </section>
   <div id="ds" hidden></div>
@@ -86,11 +86,11 @@ dialog{border:0;border-radius:12px;padding:0;max-width:94vw;background:#000}dial
 var API='https://script.google.com/macros/s/AKfycbxwNB2IXfKkzxEp3c5oLC57YdM7Ggo6mb6vbggafTsYjjrnNOPeXwIxie4XC0mIbYw5bA/exec', SALON={"Nguyễn Như Quỳnh":["168 NVC","346 KT","362 NGT BN","363 LNQ TN","39 HBT","4 LQD BN"],"Nguyễn Thanh Sang":["145 THT","190 HB","312 LVS","575 AC","708 LTT","730 TL10","8 CVL","927 HG","99 TSN"],"Nguyễn Việt Cường":["103 TN","1146 KVC","1371 PVT","255 NAN","29 HB","36 N1 BD","401/1 NDT","80 PL BD"],"Phan Thị Hồng Gấm":["10 TP","11 PKT","148 TD","173 TN","186 QT","202 DC","264 LLQ","50BT4 NPC LD","55A NVL"],"Trịnh Văn Quang":["1180 QT","12 LDT","32 NAT","483 TN","76 PVH"],"Tống Xuân Quyền":["113 THD AG","186 DTH","236 DBT","237 NTT","25 TD","420 HTP","7 DTP LA"],"Đoàn Trung Đức":["109 TQH","116 TK","290 QT TH","304 NT TH","382 NT","58 NVC NA","595 BT TH","62 LH","65 CD","68 LN NA","80 TP TH","90 NH"]};
 var LOAI={A:'Máy âm trần',T:'Máy treo tường'};
 var NHOM=[
- {p:'L',t:'Ảnh tổng quát giàn mặt lạnh',v:[],min:2,max:2,n:['Trước','Sau'],s:'Mặt lạnh - Tổng quát'},
+ {p:'L',t:'Ảnh tổng quát mặt lạnh',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau'],min:2,max:4,s:'Mặt lạnh - Tổng quát trước vệ sinh'},
  {p:'L',t:'Vệ sinh mặt lạnh',v:['Treo bạt trùm kín quanh đáy dàn lạnh để hứng nước thải','Vệ sinh xịt rửa mặt nạ và lưới lọc','Vệ sinh xịt rửa lá đảo','Vệ sinh xịt rửa giàn lạnh'],min:2,max:3,s:'Mặt lạnh - Vệ sinh'},
  {p:'L',t:'Ống thoát nước',v:['Thông ống thoát nước thải'],min:1,max:2,s:'Mặt lạnh - Ống thoát nước'},
  {p:'L',t:'Kiểm tra mặt lạnh',v:['Kiểm tra motor đảo','Kiểm tra mặt điều khiển','Kiểm tra CB','Lau khô nước dư thừa'],min:3,max:4,s:'Mặt lạnh - Kiểm tra'},
- {p:'N',t:'Ảnh tổng quát giàn mặt nóng',v:[],min:2,max:2,n:['Trước','Sau'],s:'Cục nóng - Tổng quát'},
+ {p:'N',t:'Ảnh tổng quát cục nóng',v:['Chụp trước khi vệ sinh, mỗi ảnh một góc khác nhau'],min:2,max:4,s:'Cục nóng - Tổng quát trước vệ sinh'},
  {p:'N',t:'Vệ sinh cục nóng',v:['Vệ sinh xịt rửa giàn nóng','Tháo vệ sinh xịt rửa mặt bảo vệ giàn nóng','Tháo vệ sinh xịt rửa cánh quạt'],min:3,max:4,s:'Cục nóng - Vệ sinh'},
  {p:'N',t:'Đo gas, kiểm tra điện',v:['Kiểm tra đo gas điều hòa','Kiểm tra board mạch, sensor'],min:1,max:2,s:'Cục nóng - Gas, board mạch'}];
 var dau=0,CAN=0;NHOM.forEach(function(g){g.o=dau;dau+=g.max;CAN+=g.min});

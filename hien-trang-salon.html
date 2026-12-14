@@ -67,7 +67,7 @@ dialog{border:0;border-radius:12px;padding:0;max-width:94vw;background:#000}dial
     <ul class="hd">
       <li>Làm từng tầng: chọn tầng, điền các khu vực có ở tầng đó rồi bấm Gửi. Xong thì chọn tầng tiếp theo.</li>
       <li>Chỉ điền hạng mục cần sửa. Khu vực không có hoặc còn tốt thì để trống.</li>
-      <li>Mỗi hạng mục cần ít nhất 1 ảnh (tối đa 5), số m² cần làm và việc cần làm.</li>
+      <li>Mỗi hạng mục cần ít nhất 1 ảnh (tối đa 5) và số m² cần làm. Phương án cần phải làm thì ghi nếu biết.</li>
       <li>Ảnh tự lưu sau khi chụp. Thoát ra, mở lại đúng salon và tầng là làm tiếp.</li>
     </ul>
   </section>
@@ -132,7 +132,7 @@ function coO(x,i){return !!(x.moi[i]||x.co[i])}
 function demA(x){var n=0;for(var i=0;i<MAX;i++)if(coO(x,i))n++;return n}
 function dung(x){return demA(x)>0||!!String(x.m2).trim()||!!String(x.gc).trim()}
 function m2Ok(v){v=String(v).trim().replace(',','.');return /^\d{1,4}(\.\d{1,2})?$/.test(v)&&+v>0}
-function thieu(x){var r=[];if(!demA(x))r.push('ảnh');if(!m2Ok(x.m2))r.push('số m²');if(!String(x.gc).trim())r.push('việc cần làm');return r}
+function thieu(x){var r=[];if(!demA(x))r.push('ảnh');if(!m2Ok(x.m2))r.push('số m²');return r}
 function du(x){return !thieu(x).length}
 
 // ---- Vẽ ----
@@ -153,7 +153,7 @@ function veHm(k,x){
   x.a=el('div','anhs');n.appendChild(x.a);veAnh(k,x);
   var w=el('div','m2'),l=el('label','','Khối lượng cần làm (m²)'),i=el('input');i.id='m'+id;l.htmlFor=i.id;i.inputMode='decimal';i.maxLength=7;i.autocomplete='off';i.placeholder='Ví dụ: 12,5';i.value=x.m2;
   i.oninput=function(){i.value=i.value.replace(/[^\d.,]/g,'');x.m2=i.value;doi(k,x)};w.appendChild(l);w.appendChild(i);n.appendChild(w);
-  l=el('label','','Ghi chú: việc cần phải làm');var t=el('textarea');t.id='g'+id;l.htmlFor=t.id;t.rows=2;t.maxLength=500;t.placeholder=x.vd;t.value=x.gc;t.oninput=function(){x.gc=t.value;doi(k,x)};n.appendChild(l);n.appendChild(t);
+  l=el('label','','Phương án cần phải làm (không bắt buộc)');var t=el('textarea');t.id='g'+id;l.htmlFor=t.id;t.rows=2;t.maxLength=500;t.placeholder=x.vd;t.value=x.gc;t.oninput=function(){x.gc=t.value;doi(k,x)};n.appendChild(l);n.appendChild(t);
   x.l=el('p','loi');n.appendChild(x.l);
   x.b=el('button','bo','Xoá hạng mục này');x.b.type='button';x.b.setAttribute('aria-label','Xoá '+x.ten+' - '+x.khu);x.b.onclick=function(){xoa(k,x)};n.appendChild(x.b);nhanHm(x);
 }

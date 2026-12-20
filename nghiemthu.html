@@ -92,6 +92,7 @@
   .photo-gallery{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;}
   .photo-thumb-wrap{position:relative; width:52px; height:52px;}
   .photo-thumb{width:52px; height:52px; border-radius:6px; object-fit:cover; border:1px solid var(--line); display:block;}
+  .photo-saved{background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:700; line-height:1.4; text-align:center; padding-top:9px;}
   .photo-del{
     position:absolute; top:-6px; right:-6px; width:18px; height:18px; border-radius:50%;
     background:var(--bad); color:#fff; border:2px solid var(--card); font-size:11px; line-height:1;
@@ -201,9 +202,8 @@
 
 <script>
 (function(){
-  // ====== DÁN LINK APPS SCRIPT (.../exec) VÀO ĐÂY SAU KHI TRIỂN KHAI ======
-  var API_URL = "https://script.google.com/macros/s/AKfycbykb3UMlRpxVGKl21Yaifz4JL0RxkhZYdhHC6FnYSyfFJqfC_2d2eTTPkt18gBkY3PU/exec";
-  // ==========================================================================
+  // Kết quả ghi vào Lark Sheet "Nghiệm thu deepclean" qua Apps Script (Code_DeepClean.gs)
+  var API_URL = "https://script.google.com/macros/s/AKfycbzuWqizv4kq3yqOzggOba5rUDmcMv6WsdGuiR6G9XpjXDdBtznMKx7cZcRSEd5trKR4hQ/exec";
 
   var CHECKLIST_ITEMS = [
     {id:'san', nhom:'Trần / Tường / Sàn', hangmuc:'Sàn nhà khu vực: Mặt tiền, Lễ tân, Khu chờ khách, Khu gội/xả, Khu cắt, Hành lang, cầu thang, WC, Phòng paradise, Kho, toàn salon', tieuChuan:'Sạch kể cả góc tường, chân nội thất, gầm bàn/tủ'},
@@ -224,25 +224,30 @@
 
   var SALON_ROSTER = [
     {gdkv:'Nguyễn Việt Cường', salons:['1146 KVC','80 PL BD','401/1 NDT','103 TN','29 HB','1371 PVT','255 NAN','36 N1 BD']},
-    {gdkv:'Phan Thị Hồng Gấm', salons:['148 TD','346 KT','264 LLQ','363 LNQ TN','39 HBT','50BT4 NPC LD','173 TN','202 DC']},
-    {gdkv:'Nguyễn Thị Huệ', salons:['290 QT TH','80 TP TH','595 BT TH','304 NT TH','68 LN NA','58 NVC']},
+    {gdkv:'Phan Thị Hồng Gấm', salons:['148 TD','264 LLQ','50BT4 NPC LD','173 TN','202 DC','11 PKT','10 TP','186 QT','55A NVL']},
     {gdkv:'Trịnh Văn Quang', salons:['76 PVH','1180 QT','12 LDT','32 NAT','483 TN']},
     {gdkv:'Tống Xuân Quyền', salons:['186 DTH','236 DBT','237 NTT','420 HTP','7 DTP LA','113 THD AG','25 TD']},
-    {gdkv:'Nguyễn Như Quỳnh', salons:['168 NVC','362 NGT BN','4 LQD BN','11 PKT','10 TP','186 QT']},
+    {gdkv:'Nguyễn Như Quỳnh', salons:['168 NVC','362 NGT BN','4 LQD BN','346 KT','363 LNQ TN','39 HBT']},
     {gdkv:'Nguyễn Thanh Sang', salons:['312 LVS','145 THT','575 AC','730 TL10','708 LTT','190 HB','8 CVL','99 TSN','927 HG']},
-    {gdkv:'Đoàn Trung Đức', salons:['116 TK','109 TQH','62 LH','55A NVL','65 CD','90 NH','382 NT']}
+    {gdkv:'Đoàn Trung Đức', salons:['116 TK','109 TQH','62 LH','65 CD','90 NH','382 NT','290 QT TH','80 TP TH','595 BT TH','304 NT TH','68 LN NA','58 NVC NA']}
   ];
   var SALON_TO_GDKV = {};
   SALON_ROSTER.forEach(function(g){ g.salons.forEach(function(s){ SALON_TO_GDKV[s] = g.gdkv; }); });
 
   function callApi(action, data){
-    var payload = Object.assign({ action: action }, data || {});
+    var payload = Object.assign({ action: action, v: 1 }, data || {});
     return fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
-    }).then(function(r){ return r.json(); });
+    }).then(function(r){ return r.json(); }).then(function(r){
+      if (!r || r.ok !== true) throw new Error(r && r.error || 'lỗi');
+      return r;
+    });
   }
+  // Lưu lần lượt từng lệnh, để bấm nhanh 2 lần thì lần bấm sau luôn là kết quả cuối
+  var hangDoi = Promise.resolve();
+  function xepHang(f){ var p = hangDoi.then(f); hangDoi = p.catch(function(){}); return p; }
 
   // ---------- Salon select ----------
   var elSalon = document.getElementById('ntSalon');
@@ -290,14 +295,6 @@
 
   var state = null;
 
-  function fmtTime(iso){
-    if (!iso) return '';
-    try{
-      var d = new Date(iso);
-      var pad = function(n){ return (n<10?'0':'')+n; };
-      return pad(d.getHours())+':'+pad(d.getMinutes())+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();
-    }catch(e){ return ''; }
-  }
   function setStatus(msg, kind){
     elStatus.textContent = msg;
     elStatus.className = 'status' + (kind ? ' ' + kind : '');
@@ -331,24 +328,27 @@
     var period = getPeriod();
     if (!salon || !period){ setStatus('Chọn salon và kỳ (tháng) trước khi tải phiếu.', 'warn'); return; }
     updateGdkvReadout(salon);
-    elDeleteWrap.style.display = 'block';
     setStatus('Đang tải phiếu...', '');
-    callApi('getRecord', { salon: salon, period: period }).then(function(rec){
-      if (rec && rec.ok === false){ throw new Error(rec.error || 'lỗi'); }
-      if (rec && rec.exists){
-        state = { salon: rec.salon || salon, gdkv: rec.gdkv || SALON_TO_GDKV[salon] || null, period: rec.period || period, nguoi: rec.nguoi || elNguoi.value.trim(), items: rec.items || {} };
-        elNguoi.value = state.nguoi;
-        setStatus('Đã tải phiếu đã lưu' + (rec.updatedAt ? ' · cập nhật lúc ' + fmtTime(rec.updatedAt) : ''), 'good');
+    elLoadBtn.disabled = true;
+    callApi('dcMo', { salon: salon, period: period }).then(function(rec){
+      if (elSalon.value.trim() !== salon || getPeriod() !== period) return; // đã đổi lựa chọn trong lúc chờ
+      state = blankState(salon, period);
+      state.gdkv = rec.gdkv || state.gdkv;
+      Object.keys(rec.items || {}).forEach(function(id){
+        var x = rec.items[id];
+        state.items[id] = { dat: x.kq === 'Đạt', ghiChu: x.ghiChu, photos: x.anh.map(function(o){ return { o: o }; }) };
+      });
+      if (rec.co){
+        if (rec.nguoi) elNguoi.value = rec.nguoi;
+        setStatus('Đã tải phiếu đã lưu' + (rec.luc ? ' · cập nhật lúc ' + rec.luc : ''), 'good');
       } else {
-        state = blankState(salon, period);
         setStatus('Phiếu mới cho ' + salon + ' — chưa có dữ liệu, bắt đầu tích nhé.', '');
       }
+      elDeleteWrap.style.display = rec.co ? 'block' : 'none';
       renderTable();
     }).catch(function(err){
-      state = blankState(salon, period);
-      setStatus('Không tải được dữ liệu đã lưu (' + (err && err.message || 'lỗi') + ') — đang dùng phiếu tạm.', 'bad');
-      renderTable();
-    });
+      setStatus('Không mở được phiếu (' + (err && err.message || 'lỗi') + ') — bấm "Tải / Tạo phiếu" để thử lại.', 'bad');
+    }).then(function(){ elLoadBtn.disabled = false; });
   }
 
   function updateProgress(){
@@ -365,10 +365,11 @@
     photos.forEach(function(p){
       html +=
         '<div class="photo-thumb-wrap">' +
-          '<img class="photo-thumb" src="' + p.photoUrl + '" alt="Ảnh nghiệm thu">' +
+          (p.url ? '<img class="photo-thumb" src="' + p.url + '" alt="Ảnh nghiệm thu">'
+                 : '<div class="photo-thumb photo-saved" title="Ảnh đã lưu trên Lark">✓<br>Ảnh ' + (p.o + 1) + '</div>') +
           (p.pending
             ? '<div class="photo-pending" title="Đang tải lên...">⏳</div>'
-            : '<button type="button" class="photo-del" data-delphoto="' + itemId + '" data-photoid="' + p.photoId + '">×</button>') +
+            : '<button type="button" class="photo-del" data-delphoto="' + itemId + '" data-o="' + p.o + '">×</button>') +
         '</div>';
     });
     html += '</div>';
@@ -392,7 +393,7 @@
             ? '<span class="photo-disabled">Đã đủ 10 ảnh</span>'
             : '<label class="photo-add-btn">+ Ảnh (' + photos.length + '/10)<input type="file" accept="image/*" multiple data-upload="' + it.id + '"></label>') +
         '</td>' +
-        '<td class="col-note"><textarea class="note-input" data-note="' + it.id + '" placeholder="Ghi chú">' + (rec.ghiChu || '') + '</textarea></td>' +
+        '<td class="col-note"><textarea class="note-input" data-note="' + it.id + '" placeholder="Ghi chú">' + String(rec.ghiChu || '').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</textarea></td>' +
       '</tr>'
     );
   }
@@ -408,23 +409,18 @@
     wireTableEvents();
   }
 
-  function saveOne(itemId, extra){
-    var rec = state.items[itemId] || {};
-    var item = CHECKLIST_BY_ID[itemId];
-    var idx = CHECKLIST_ITEMS.indexOf(item) + 1;
-    var payload = {
-      salon: state.salon, gdkv: state.gdkv, period: state.period, nguoi: elNguoi.value.trim(),
-      itemId: itemId, nhom: item.nhom, stt: idx, hangmuc: item.hangmuc, tieuChuan: item.tieuChuan,
-      dat: !!rec.dat, ghiChu: rec.ghiChu || ''
-    };
-    Object.assign(payload, extra || {});
+  function saveOne(itemId){
+    var st = state;
     setStatus('Đang lưu...', '');
-    return callApi('saveItem', payload).then(function(res){
-      if (res && res.ok === false){ throw new Error(res.error || 'lỗi'); }
-      setStatus('Đã lưu lúc ' + fmtTime(res.updatedAt), 'good');
+    return xepHang(function(){
+      var rec = st.items[itemId] || {};
+      return callApi('dcLuu', { salon: st.salon, period: st.period, nguoi: elNguoi.value.trim(),
+        items: [{ id: itemId, dat: !!rec.dat, ghiChu: rec.ghiChu || '' }] });
+    }).then(function(res){
+      if (state === st){ setStatus('Đã lưu lúc ' + res.luc, 'good'); elDeleteWrap.style.display = 'block'; }
       return res;
     }).catch(function(err){
-      setStatus('Lưu thất bại (' + (err && err.message || 'lỗi') + ')', 'bad');
+      if (state === st) setStatus('Lưu thất bại (' + (err && err.message || 'lỗi') + ')', 'bad');
       throw err;
     });
   }
@@ -445,6 +441,7 @@
     elTableBody.querySelectorAll('[data-note]').forEach(function(ta){
       ta.addEventListener('blur', function(){
         var id = ta.getAttribute('data-note');
+        if (ta.value === ((state.items[id] || {}).ghiChu || '')) return;
         state.items[id] = Object.assign({}, state.items[id], { ghiChu: ta.value });
         saveOne(id).catch(function(err){
           alert('⚠️ Lưu ghi chú thất bại (' + (err && err.message || 'lỗi') + ').\nVui lòng thử lại.');
@@ -461,13 +458,14 @@
     elTableBody.querySelectorAll('[data-delphoto]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-delphoto');
-        var photoId = btn.getAttribute('data-photoid');
+        var o = Number(btn.getAttribute('data-o')), st = state;
         if (!confirm('Xoá ảnh này?')) return;
         setStatus('Đang xoá ảnh...', '');
-        callApi('deletePhoto', { salon: state.salon, period: state.period, itemId: id, photoId: photoId }).then(function(){
-          var rec = state.items[id] || {};
-          rec.photos = (rec.photos || []).filter(function(p){ return p.photoId !== photoId; });
-          state.items[id] = rec;
+        callApi('dcXoaAnh', { salon: st.salon, period: st.period, id: id, o: o }).then(function(){
+          var rec = st.items[id] || {};
+          rec.photos = (rec.photos || []).filter(function(p){ return p.o !== o; });
+          st.items[id] = rec;
+          if (state !== st) return;
           renderTable();
           setStatus('Đã xoá ảnh.', 'good');
         }).catch(function(err){ setStatus('Xoá ảnh lỗi (' + (err && err.message || 'lỗi') + ')', 'bad'); });
@@ -506,13 +504,7 @@
     ctx.shadowBlur = 0;
   }
   function processPhoto(file, maxDim, quality, labelLine){
-    return new Promise(function(resolve){
-      if (!file.type || file.type.indexOf('image/') !== 0 || file.type === 'image/gif' || file.type === 'image/svg+xml'){
-        var fr = new FileReader();
-        fr.onload = function(){ resolve(fr.result); };
-        fr.readAsDataURL(file);
-        return;
-      }
+    return new Promise(function(resolve, reject){
       var img = new Image();
       var url = URL.createObjectURL(file);
       img.onload = function(){
@@ -523,15 +515,14 @@
         var canvas = document.createElement('canvas');
         canvas.width = cw; canvas.height = ch;
         var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, 0, 0, cw, ch);
         try{ burnTimestamp(canvas, ctx, labelLine, fmtTimestampLine(new Date())); }catch(e){}
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = function(){
         URL.revokeObjectURL(url);
-        var fr = new FileReader();
-        fr.onload = function(){ resolve(fr.result); };
-        fr.readAsDataURL(file);
+        reject(new Error('máy không đọc được file ảnh, chụp lại hoặc chọn ảnh JPG'));
       };
       img.src = url;
     });
@@ -554,21 +545,39 @@
     var item = CHECKLIST_BY_ID[itemId];
     var label = (state.salon || '') + (item ? ' · ' + item.hangmuc : '');
     if (label.length > 60) label = label.slice(0, 57) + '...';
-    Promise.all(files.map(function(f){ return processPhoto(f, 1024, 0.6, label); })).then(function(dataUrls){
-      // Hiện ảnh ngay tại chỗ (xem trước) trong lúc vẫn đang tải lên nền, đỡ phải chờ nhìn màn hình trống
-      var before = (state.items[itemId] || {}).photos || [];
-      var pendingPhotos = dataUrls.map(function(u){ return { photoUrl: u, pending: true }; });
-      state.items[itemId] = Object.assign({}, state.items[itemId], { photos: before.concat(pendingPhotos) });
-      renderTable();
-      return saveOne(itemId, { photosBase64: dataUrls });
-    }).then(function(res){
-      state.items[itemId] = Object.assign({}, state.items[itemId], { photos: res.photos });
-      renderTable();
-    }).catch(function(err){
-      var before = (state.items[itemId] || {}).photos || [];
-      state.items[itemId] = Object.assign({}, state.items[itemId], { photos: before.filter(function(p){ return !p.pending; }) });
-      renderTable();
-      alert('Tải ảnh lỗi (' + (err && err.message || 'lỗi') + '), thử lại.');
+    var st = state;
+    var rec = st.items[itemId] = st.items[itemId] || {};
+    rec.photos = rec.photos || [];
+    function oTrong(){ for (var i = 0; i < MAX_PHOTOS_PER_ITEM; i++){ if (!rec.photos.some(function(p){ return p.o === i; })) return i; } return -1; }
+    function ve(){ rec.photos.sort(function(a, b){ return a.o - b.o; }); if (state === st) renderTable(); }
+    // Giữ chỗ ô ảnh trước, rồi nén và tải từng ảnh, 3 ảnh song song
+    var viec = files.map(function(f){ var p = { o: oTrong(), pending: true }; rec.photos.push(p); return { f: f, p: p }; });
+    ve();
+    var loi = [];
+    function gui(v, lan){
+      return callApi('dcAnh', { salon: st.salon, period: st.period, id: itemId, o: v.p.o, data: v.data }).then(function(r){
+        if (!r.daCo) return;
+        // Ô này máy khác vừa dùng: ghi nhận ảnh của họ rồi chuyển sang ô trống khác
+        rec.photos = rec.photos.filter(function(p){ return p !== v.p; });
+        r.anh.forEach(function(o){ if (!rec.photos.some(function(p){ return p.o === o; })) rec.photos.push({ o: o }); });
+        var o = oTrong(); if (o < 0 || lan > 9) throw new Error('hạng mục đã đủ ảnh');
+        v.p.o = o; rec.photos.push(v.p);
+        return gui(v, lan + 1);
+      });
+    }
+    function chay(){
+      var v = viec.shift(); if (!v) return Promise.resolve();
+      return processPhoto(v.f, 1024, 0.6, label).then(function(u){ v.data = u; v.p.url = u; ve(); return gui(v, 0); })
+        .then(function(){ delete v.p.pending; ve(); if (state === st) elDeleteWrap.style.display = 'block'; })
+        .catch(function(err){ rec.photos = rec.photos.filter(function(p){ return p !== v.p; }); loi.push(err && err.message || 'lỗi'); ve(); })
+        .then(chay);
+    }
+    setStatus('Đang tải ' + files.length + ' ảnh...', '');
+    Promise.all([chay(), chay(), chay()]).then(function(){
+      if (loi.length){
+        if (state === st) setStatus(loi.length + ' ảnh chưa tải được.', 'bad');
+        alert('⚠️ ' + loi.length + ' ảnh tải lỗi (' + loi[0] + '), chọn lại ảnh đó giúp em.');
+      } else if (state === st) setStatus('Đã tải xong ảnh lên Lark.', 'good');
     });
   }
 
@@ -577,7 +586,7 @@
     if (!state) return;
     if (!confirm('Xoá toàn bộ phiếu "' + state.salon + ' — ' + state.period + '"? Không hoàn tác được.')) return;
     setStatus('Đang xoá phiếu...', '');
-    callApi('deleteRecord', { salon: state.salon, period: state.period }).then(function(){
+    callApi('dcXoaPhieu', { salon: state.salon, period: state.period }).then(function(){
       setStatus('Đã xoá phiếu.', 'good');
       elTableWrap.style.display = 'none'; elProgress.style.display = 'none'; elDeleteWrap.style.display = 'none'; elGdkvReadout.style.display = 'none';
       state = null;
@@ -586,26 +595,24 @@
 
   elSubmitBtn.addEventListener('click', function(){
     if (!state){ alert('Chưa có phiếu nào đang mở — chọn salon + kỳ và bấm "Tải / Tạo phiếu" trước.'); return; }
+    var st = state;
+    if (CHECKLIST_ITEMS.some(function(it){ return ((st.items[it.id] || {}).photos || []).some(function(p){ return p.pending; }); })){
+      alert('Ảnh đang tải lên, chờ hết biểu tượng ⏳ rồi bấm Gửi giúp em.'); return;
+    }
     elSubmitBtn.disabled = true;
     elSubmitBtn.textContent = 'Đang gửi...';
     elSubmitStatus.textContent = 'Đang lưu lại toàn bộ ' + CHECKLIST_ITEMS.length + ' hạng mục...';
     elSubmitStatus.className = 'status';
-    var nguoi = elNguoi.value.trim();
-    var items = CHECKLIST_ITEMS.map(function(it, idx){
-      var rec = state.items[it.id] || {};
-      return { itemId: it.id, nhom: it.nhom, stt: idx + 1, hangmuc: it.hangmuc, tieuChuan: it.tieuChuan, dat: !!rec.dat, ghiChu: rec.ghiChu || '' };
-    });
-    callApi('saveBatch', { salon: state.salon, gdkv: state.gdkv, period: state.period, nguoi: nguoi, items: items })
+    xepHang(function(){
+      return callApi('dcGui', { salon: st.salon, period: st.period, nguoi: elNguoi.value.trim(), items: CHECKLIST_ITEMS.map(function(it){
+        var rec = st.items[it.id] || {};
+        return { id: it.id, dat: !!rec.dat, ghiChu: rec.ghiChu || '' };
+      }) });
+    })
       .then(function(res){
-        if (res && res.ok === false){ throw new Error(res.error || 'lỗi'); }
         elSubmitBtn.disabled = false;
         elSubmitBtn.textContent = '✅ Gửi phiếu nghiệm thu';
-        var doneCount = 0;
-        CHECKLIST_ITEMS.forEach(function(it){ if (state.items[it.id] && state.items[it.id].dat) doneCount++; });
-        var now = new Date();
-        var pad = function(n){ return (n<10?'0':'')+n; };
-        var timeStr = pad(now.getHours())+':'+pad(now.getMinutes())+' '+pad(now.getDate())+'/'+pad(now.getMonth()+1)+'/'+now.getFullYear();
-        elSubmitStatus.textContent = '✅ Đã gửi thành công lúc ' + timeStr + ' — ' + doneCount + '/' + CHECKLIST_ITEMS.length + ' hạng mục đạt. Toàn bộ dữ liệu đã lên Google Sheet.';
+        elSubmitStatus.textContent = '✅ Đã gửi ' + st.salon + ' lúc ' + res.luc + ' — ' + res.dat + '/' + CHECKLIST_ITEMS.length + ' hạng mục đạt, ' + res.anh + ' ảnh. Dữ liệu đã lên Lark.';
         elSubmitStatus.className = 'status good';
       })
       .catch(function(err){
@@ -613,7 +620,7 @@
         elSubmitBtn.textContent = '✅ Gửi phiếu nghiệm thu';
         elSubmitStatus.textContent = '⚠️ Gửi lỗi (' + (err && err.message || 'lỗi') + ') — kiểm tra lại đường truyền rồi bấm Gửi lại.';
         elSubmitStatus.className = 'status bad';
-        alert('⚠️ GỬI PHIẾU THẤT BẠI (' + (err && err.message || 'lỗi') + ')\nDữ liệu CHƯA lên Google Sheet — vui lòng bấm "Gửi phiếu nghiệm thu" lại.');
+        alert('⚠️ GỬI PHIẾU THẤT BẠI (' + (err && err.message || 'lỗi') + ')\nDữ liệu CHƯA lên Lark — vui lòng bấm "Gửi phiếu nghiệm thu" lại.');
       });
   });
 })();
